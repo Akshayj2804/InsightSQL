@@ -1,0 +1,161 @@
+<!-- app/static/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>InsightSQL — Ask Your Pharma Sales Data</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    max-width: 800px;
+    margin: 60px auto;
+    padding: 0 20px;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  p.subtitle { color: #94a3b8; margin-top: 0; margin-bottom: 30px; }
+  .input-row { display: flex; gap: 10px; }
+  input {
+    flex: 1;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #e2e8f0;
+    font-size: 1rem;
+  }
+  input:focus { outline: 2px solid #6366f1; }
+  button {
+    padding: 14px 24px;
+    border-radius: 8px;
+    border: none;
+    background: #6366f1;
+    color: white;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  button:hover { background: #4f46e5; }
+  button:disabled { background: #475569; cursor: not-allowed; }
+  .examples { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .example-chip {
+    font-size: 0.8rem;
+    padding: 6px 12px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    cursor: pointer;
+    color: #94a3b8;
+  }
+  .example-chip:hover { border-color: #6366f1; color: #e2e8f0; }
+  #result { margin-top: 30px; display: none; }
+  .card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+  .card h3 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    margin: 0 0 10px 0;
+  }
+  .answer-text { font-size: 1.05rem; line-height: 1.6; }
+  pre {
+    background: #0f172a;
+    padding: 14px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 0.85rem;
+    color: #a5b4fc;
+    margin: 0;
+  }
+  .meta { font-size: 0.8rem; color: #64748b; margin-top: 10px; }
+  .error { border-color: #ef4444; }
+  .error .answer-text { color: #fca5a5; }
+  .loading { color: #94a3b8; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>InsightSQL</h1>
+<p class="subtitle">Ask questions about pharma sales data in plain English.</p>
+
+<div class="input-row">
+  <input id="question" type="text" placeholder="e.g. What are the top 5 products by total sales?" />
+  <button id="askBtn" onclick="askQuestion()">Ask</button>
+</div>
+
+<div class="examples">
+  <span class="example-chip" onclick="setExample(this)">Top 5 products by total sales</span>
+  <span class="example-chip" onclick="setExample(this)">How many units were returned in 2023?</span>
+  <span class="example-chip" onclick="setExample(this)">Which distributor had the highest sales in the Hospital channel?</span>
+  <span class="example-chip" onclick="setExample(this)">What is the return rate by product class?</span>
+</div>
+
+<div id="result"></div>
+
+<script>
+  function setExample(el) {
+    document.getElementById('question').value = el.textContent;
+  }
+
+  document.getElementById('question').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') askQuestion();
+  });
+
+  async function askQuestion() {
+    const question = document.getElementById('question').value.trim();
+    if (!question) return;
+
+    const btn = document.getElementById('askBtn');
+    const resultDiv = document.getElementById('result');
+
+    btn.disabled = true;
+    btn.textContent = 'Thinking...';
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = '<div class="card"><p class="loading">Generating SQL and querying the database...</p></div>';
+
+    try {
+      const res = await fetch('/api/v1/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        resultDiv.innerHTML = `
+          <div class="card">
+            <h3>Answer</h3>
+            <p class="answer-text">${data.answer}</p>
+          </div>
+          <div class="card">
+            <h3>Generated SQL</h3>
+            <pre>${data.sql}</pre>
+            <p class="meta">${data.row_count} row(s) returned · ${data.attempts} attempt(s)</p>
+          </div>
+        `;
+      } else {
+        resultDiv.innerHTML = `
+          <div class="card error">
+            <h3>Couldn't answer that</h3>
+            <p class="answer-text">${data.answer}</p>
+          </div>
+        `;
+      }
+    } catch (err) {
+      resultDiv.innerHTML = `<div class="card error"><p class="answer-text">Something went wrong: ${err}</p></div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Ask';
+    }
+  }
+</script>
+
+</body>
+</html>
